@@ -60,6 +60,11 @@
             />
           </td>
           <td>
+            <app-exercise-thumb
+              [url]="exercise.mediaUrl"
+              [type]="exercise.mediaType"
+              [name]="exercise.name"
+            />
             {{ exercise.name }}
             @if (exercise.isDeleted) {
               <span class="tag">Borrado</span>

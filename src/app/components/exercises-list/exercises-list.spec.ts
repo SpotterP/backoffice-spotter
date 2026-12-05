@@ -115,7 +115,9 @@ describe('ExercisesList', () => {
     component.sortBy('category');
     httpMock.expectOne(`${base}?page=1&limit=10&sort=category&order=asc`).flush(emptyPage(1, 0, 0));
     component.sortBy('category');
-    httpMock.expectOne(`${base}?page=1&limit=10&sort=category&order=desc`).flush(emptyPage(1, 0, 0));
+    httpMock
+      .expectOne(`${base}?page=1&limit=10&sort=category&order=desc`)
+      .flush(emptyPage(1, 0, 0));
     expect(component.order()).toBe('desc');
   });
 
@@ -158,6 +160,26 @@ describe('ExercisesList', () => {
     expect(row?.querySelectorAll('td').length).toBe(4);
     expect(row?.textContent).toContain('Plancha');
     expect(row?.textContent).toContain('Core');
+  });
+
+  it('shows a thumbnail for exercises with an image and a gap for those without', () => {
+    component.exercises.set([
+      {
+        _id: 'e1',
+        name: 'Plancha',
+        category: 'CORE',
+        mediaUrl: 'http://files/p.png',
+        mediaType: 'IMAGE',
+      },
+      { _id: 'e2', name: 'Dominadas', category: 'BACK' },
+    ]);
+    fixture.detectChanges();
+
+    const rows = (fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr');
+    expect(rows[0].querySelector('img')?.getAttribute('src')).toBe('http://files/p.png');
+    expect(rows[1].querySelector('img')).toBeNull();
+    expect(rows[1].querySelector('.thumb-empty')).not.toBeNull();
+    expect(rows[0].querySelectorAll('td').length).toBe(4);
   });
 
   it('spans the empty state across the four columns', () => {
