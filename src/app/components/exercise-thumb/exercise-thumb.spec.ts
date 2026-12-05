@@ -11,6 +11,36 @@ describe('ExerciseThumb', () => {
     fixture = TestBed.createComponent(ExerciseThumb);
   });
 
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  /** Image falso: guarda las instancias para disparar onload/onerror a mano */
+  const fakeImages = () => {
+    const created: {
+      src: string;
+      crossOrigin: string;
+      onload?: () => void;
+      onerror?: () => void;
+    }[] = [];
+    vi.stubGlobal(
+      'Image',
+      class {
+        crossOrigin = '';
+        naturalWidth = 400;
+        naturalHeight = 300;
+        src = '';
+        onload?: () => void;
+        onerror?: () => void;
+        constructor() {
+          created.push(this);
+        }
+      },
+    );
+    return created;
+  };
+
   const render = (url: string | null | undefined, type: 'IMAGE' | 'GIF' | null | undefined) => {
     fixture.componentRef.setInput('url', url);
     fixture.componentRef.setInput('type', type);
@@ -70,5 +100,55 @@ describe('ExerciseThumb', () => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
     render('http://files/plancha.gif', 'GIF');
     expect((html().querySelector('img') as HTMLImageElement).src).toBe('http://files/plancha.gif');
+  });
+
+  it('asks the file server for CORS so the first frame can be read', () => {
+    const images = fakeImages();
+    render('http://files/plancha.gif', 'GIF');
+    expect(images[0].crossOrigin).toBe('anonymous');
+  });
+
+  it('keeps the animated GIF when the CORS load fails', () => {
+    const images = fakeImages();
+    const drawImage = vi.fn();
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      drawImage,
+    } as unknown as CanvasRenderingContext2D);
+    render('http://files/plancha.gif', 'GIF');
+    images[0].onerror?.();
+    fixture.detectChanges();
+
+    expect(drawImage).not.toHaveBeenCalled();
+    expect((html().querySelector('img') as HTMLImageElement).src).toBe('http://files/plancha.gif');
+  });
+
+  it('keeps the animated GIF when the canvas is tainted', () => {
+    const images = fakeImages();
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      drawImage: vi.fn(),
+    } as unknown as CanvasRenderingContext2D);
+    vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockImplementation(() => {
+      throw new DOMException('tainted', 'SecurityError');
+    });
+    render('http://files/plancha.gif', 'GIF');
+    images[0].onload?.();
+    fixture.detectChanges();
+
+    expect((html().querySelector('img') as HTMLImageElement).src).toBe('http://files/plancha.gif');
+  });
+
+  it('ignores the first frame of a GIF that is no longer the one shown', () => {
+    const images = fakeImages();
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      drawImage: vi.fn(),
+    } as unknown as CanvasRenderingContext2D);
+    vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/png;base64,old');
+    render('http://files/a.gif', 'GIF');
+    fixture.componentRef.setInput('url', 'http://files/b.gif');
+    fixture.detectChanges();
+
+    images[0].onload?.();
+    fixture.detectChanges();
+    expect((html().querySelector('img') as HTMLImageElement).src).toBe('http://files/b.gif');
   });
 });

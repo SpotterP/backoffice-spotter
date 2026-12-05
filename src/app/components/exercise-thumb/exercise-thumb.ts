@@ -61,15 +61,21 @@ export class ExerciseThumb {
     // Sin CORS en el servidor de ficheros el canvas no se puede leer: entonces queda el GIF animado
     image.crossOrigin = 'anonymous';
     image.onload = () => {
+      // Si la URL cambió mientras cargaba, este frame ya no es el de la miniatura
+      if (this.url() !== url) {
+        return;
+      }
       try {
         const canvas = document.createElement('canvas');
-        canvas.width = image.naturalWidth;
-        canvas.height = image.naturalHeight;
+        // Basta con el tamaño de la miniatura (a 2x): un GIF grande no pesa por fila
+        const scale = Math.min(1, 80 / Math.max(image.naturalWidth, image.naturalHeight, 1));
+        canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
         const context = canvas.getContext('2d');
         if (!context) {
           return;
         }
-        context.drawImage(image, 0, 0);
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
         this.still.set(canvas.toDataURL('image/png'));
       } catch {
         // canvas contaminado: se deja el GIF animado
