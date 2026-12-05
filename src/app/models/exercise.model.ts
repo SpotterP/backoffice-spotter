@@ -28,8 +28,13 @@ export interface ExerciseInput {
   category: ExerciseCategory;
 }
 
+export type ExerciseMediaType = 'IMAGE' | 'GIF';
+
 export interface Exercise extends ExerciseInput {
   _id: string;
+  // Foto o GIF del ejercicio; null o ausente si no tiene
+  mediaUrl?: string | null;
+  mediaType?: ExerciseMediaType | null;
   // Los ADMIN reciben también los borrados lógicamente (isDeleted: true)
   isDeleted?: boolean;
   deletedAt?: string | null;

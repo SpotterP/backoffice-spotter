@@ -16,6 +16,7 @@ import { BulkDeleteResponse } from '../../models/page.model';
 import { ExerciseService } from '../../services/exercise.service';
 import { apiErrorMessage } from '../../utils/api-error';
 import { DeleteModal } from '../delete-modal/delete-modal';
+import { ExerciseThumb } from '../exercise-thumb/exercise-thumb';
 import { Pagination } from '../pagination/pagination';
 
 const PAGE_SIZE = 10;
@@ -25,7 +26,7 @@ type SortableColumn = 'name' | 'category';
 
 @Component({
   selector: 'app-exercises-list',
-  imports: [FormsModule, RouterLink, Pagination, DeleteModal],
+  imports: [FormsModule, RouterLink, Pagination, DeleteModal, ExerciseThumb],
   templateUrl: './exercises-list.html',
 })
 export class ExercisesList implements OnInit {
