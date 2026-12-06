@@ -5,6 +5,7 @@ export type {
   ExerciseInput,
   ExerciseListParams,
   ExerciseMediaType,
+  ExerciseSource,
   ExercisesPage,
 } from './exercise.model';
 export { EXERCISE_CATEGORIES, EXERCISE_CATEGORY_LABELS } from './exercise.model';

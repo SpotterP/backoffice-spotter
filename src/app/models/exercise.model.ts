@@ -33,12 +33,17 @@ export interface ExerciseInput {
 }
 
 export type ExerciseMediaType = 'IMAGE' | 'GIF';
+export type ExerciseSource = 'manual' | 'gymgifsdb';
 
 export interface Exercise extends Omit<ExerciseInput, 'nameEn' | 'nameCa'> {
   _id: string;
   // Los ejercicios antiguos los traen null
   nameEn?: string | null;
   nameCa?: string | null;
+  // Solo lectura: 'gymgifsdb' viene del catálogo importado (se actualiza solo) y 'manual' no.
+  // mediaCustom es true si la imagen se puso a mano. Nunca se envían al backend (422)
+  source?: ExerciseSource;
+  mediaCustom?: boolean;
   // Foto o GIF del ejercicio; null o ausente si no tiene
   mediaUrl?: string | null;
   mediaType?: ExerciseMediaType | null;

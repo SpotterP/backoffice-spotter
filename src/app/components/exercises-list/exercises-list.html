@@ -69,6 +69,12 @@
             @if (exercise.isDeleted) {
               <span class="tag">Borrado</span>
             }
+            @if (exercise.source === 'gymgifsdb') {
+              <span class="tag badge-source">Importado</span>
+            }
+            @if (exercise.mediaCustom) {
+              <span class="tag badge-media">Imagen propia</span>
+            }
             @if (exercise.nameEn) {
               <small class="muted name-en">{{ exercise.nameEn }}</small>
             }
