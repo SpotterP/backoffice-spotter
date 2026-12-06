@@ -56,8 +56,8 @@ export interface LoginRequest {
 }
 
 export interface LoginResponse {
+  // El refresh token no viaja en el JSON: llega en una cookie HttpOnly
   token: string;
-  refreshToken: string;
   user: User;
 }
 

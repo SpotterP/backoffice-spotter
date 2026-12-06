@@ -108,9 +108,12 @@ El mismo modal ofrece las dos, y cada una va a una petición distinta de la API:
 
 ## Sesión y token
 
-Los tokens se guardan en `localStorage` (claves `token`, `refreshToken` y `user`) porque la API los
-devuelve en el JSON del login. Su riesgo es **XSS**: un script en la página puede leerlos. Una cookie
-HttpOnly lo evita, pero obliga a cambiar el backend y a protegerse de **CSRF**.
+El refresh token viaja en una cookie **HttpOnly** que pone y borra el backend: JavaScript no puede
+leerla, así que un script inyectado (**XSS**) no se lo lleva. Por eso las llamadas a `/auth` van con
+`withCredentials: true`. El access token solo vive en memoria; en `localStorage` queda únicamente el
+usuario (`user`), sin ningún token. Al recargar la página, la app pide un token nuevo a
+`POST /auth/refresh` con la cookie antes de arrancar y sigue dentro. La cookie obliga a pensar en
+**CSRF**: lo cubren su atributo `SameSite` y que el backend exige el access token en cada ruta protegida.
 
 El access token dura 15 minutos. Cuando la API responde 401 con "El token ha caducado", el interceptor
 pide uno nuevo a `POST /auth/refresh` y repite la petición, sin que el usuario lo note. Si el refresh
