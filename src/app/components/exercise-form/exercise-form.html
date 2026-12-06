@@ -19,6 +19,18 @@
     </label>
 
     <label>
+      Nombre en inglés
+      <input type="text" formControlName="nameEn" />
+      <small class="muted">Opcional. Un nombre ya guardado se puede corregir, pero no borrar.</small>
+    </label>
+
+    <label>
+      Nombre en catalán
+      <input type="text" formControlName="nameCa" />
+      <small class="muted">Opcional. Un nombre ya guardado se puede corregir, pero no borrar.</small>
+    </label>
+
+    <label>
       Categoría *
       <select formControlName="category">
         @for (item of categories; track item) {

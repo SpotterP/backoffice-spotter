@@ -22,16 +22,23 @@ export const EXERCISE_CATEGORY_LABELS: Record<ExerciseCategory, string> = {
   CARDIO: 'Cardio',
 };
 
-// Un ejercicio del catálogo tiene solo nombre y categoría: el backend rechaza sets y reps
+// Un ejercicio del catálogo tiene nombre y categoría: el backend rechaza sets y reps.
+// name es el español y el único obligatorio; nameEn y nameCa son opcionales y, si se envían,
+// no pueden ir vacíos (el backend responde 422)
 export interface ExerciseInput {
   name: string;
+  nameEn?: string;
+  nameCa?: string;
   category: ExerciseCategory;
 }
 
 export type ExerciseMediaType = 'IMAGE' | 'GIF';
 
-export interface Exercise extends ExerciseInput {
+export interface Exercise extends Omit<ExerciseInput, 'nameEn' | 'nameCa'> {
   _id: string;
+  // Los ejercicios antiguos los traen null
+  nameEn?: string | null;
+  nameCa?: string | null;
   // Foto o GIF del ejercicio; null o ausente si no tiene
   mediaUrl?: string | null;
   mediaType?: ExerciseMediaType | null;

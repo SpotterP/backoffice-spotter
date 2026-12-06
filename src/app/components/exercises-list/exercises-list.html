@@ -69,6 +69,9 @@
             @if (exercise.isDeleted) {
               <span class="tag">Borrado</span>
             }
+            @if (exercise.nameEn) {
+              <small class="muted name-en">{{ exercise.nameEn }}</small>
+            }
           </td>
           <td><span class="tag">{{ categoryLabels[exercise.category] }}</span></td>
           <td class="actions">

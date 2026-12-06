@@ -182,6 +182,22 @@ describe('ExercisesList', () => {
     expect(rows[0].querySelectorAll('td').length).toBe(4);
   });
 
+  it('shows the English name under the name, and nothing extra when there is none', () => {
+    component.exercises.set([
+      { _id: 'e1', name: 'Plancha', nameEn: 'Plank', nameCa: 'Planxa', category: 'CORE' },
+      { _id: 'e2', name: 'Dominadas', nameEn: null, nameCa: null, category: 'BACK' },
+      { _id: 'e3', name: 'Press', category: 'CHEST' },
+    ]);
+    fixture.detectChanges();
+
+    const rows = (fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr');
+    expect(rows[0].querySelector('.name-en')?.textContent?.trim()).toBe('Plank');
+    expect(rows[0].textContent).not.toContain('Planxa');
+    expect(rows[1].querySelector('.name-en')).toBeNull();
+    expect(rows[2].querySelector('.name-en')).toBeNull();
+    expect(rows[0].querySelectorAll('td').length).toBe(4);
+  });
+
   it('spans the empty state across the four columns', () => {
     const empty = (fixture.nativeElement as HTMLElement).querySelector('td.empty');
     expect(empty?.getAttribute('colspan')).toBe('4');
