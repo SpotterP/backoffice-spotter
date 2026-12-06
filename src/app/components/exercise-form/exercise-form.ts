@@ -65,6 +65,8 @@ export class ExerciseForm implements OnInit, OnDestroy {
 
   form = this.fb.group({
     name: ['', [Validators.required, Validators.pattern(/\S/)]],
+    nameEn: [''],
+    nameCa: [''],
     category: ['CHEST' as ExerciseCategory, Validators.required],
   });
 
@@ -107,7 +109,7 @@ export class ExerciseForm implements OnInit, OnDestroy {
 
     const id = this.id() ?? this.createdId ?? undefined;
     // La API reemplaza el ejercicio entero al editar, así que se envían todos los campos
-    const exercise: ExerciseInput = this.form.getRawValue();
+    const exercise = this.toInput();
     const request = id
       ? this.exerciseService.updateExercise(id, exercise)
       : this.exerciseService.createExercise(exercise);
@@ -196,6 +198,19 @@ export class ExerciseForm implements OnInit, OnDestroy {
     });
   }
 
+  // nameEn y nameCa son opcionales y el backend rechaza el texto vacío: solo se mandan si tienen algo
+  private toInput(): ExerciseInput {
+    const { name, nameEn, nameCa, category } = this.form.getRawValue();
+    const input: ExerciseInput = { name, category };
+    if (nameEn.trim()) {
+      input.nameEn = nameEn.trim();
+    }
+    if (nameCa.trim()) {
+      input.nameCa = nameCa.trim();
+    }
+    return input;
+  }
+
   private dropChosenFile(): void {
     const url = this.chosenPreviewUrl();
     if (url) {
@@ -208,6 +223,8 @@ export class ExerciseForm implements OnInit, OnDestroy {
   private fillForm(exercise: Exercise): void {
     this.form.patchValue({
       name: exercise.name,
+      nameEn: exercise.nameEn ?? '',
+      nameCa: exercise.nameCa ?? '',
       category: exercise.category,
     });
     this.currentMediaUrl.set(exercise.mediaUrl ?? null);

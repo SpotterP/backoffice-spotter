@@ -28,6 +28,11 @@ type SortableColumn = 'name' | 'category';
   selector: 'app-exercises-list',
   imports: [FormsModule, RouterLink, Pagination, DeleteModal, ExerciseThumb],
   templateUrl: './exercises-list.html',
+  styles: `
+    .name-en {
+      display: block;
+    }
+  `,
 })
 export class ExercisesList implements OnInit {
   private exerciseService = inject(ExerciseService);

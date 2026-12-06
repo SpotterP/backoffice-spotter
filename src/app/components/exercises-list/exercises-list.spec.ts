@@ -182,6 +182,45 @@ describe('ExercisesList', () => {
     expect(rows[0].querySelectorAll('td').length).toBe(4);
   });
 
+  it('shows the English name under the name, and nothing extra when there is none', () => {
+    component.exercises.set([
+      { _id: 'e1', name: 'Plancha', nameEn: 'Plank', nameCa: 'Planxa', category: 'CORE' },
+      { _id: 'e2', name: 'Dominadas', nameEn: null, nameCa: null, category: 'BACK' },
+      { _id: 'e3', name: 'Press', category: 'CHEST' },
+    ]);
+    fixture.detectChanges();
+
+    const rows = (fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr');
+    expect(rows[0].querySelector('.name-en')?.textContent?.trim()).toBe('Plank');
+    expect(rows[0].textContent).not.toContain('Planxa');
+    expect(rows[1].querySelector('.name-en')).toBeNull();
+    expect(rows[2].querySelector('.name-en')).toBeNull();
+    expect(rows[0].querySelectorAll('td').length).toBe(4);
+  });
+
+  it('marks imported exercises and those with their own image, and nothing for manual ones', () => {
+    component.exercises.set([
+      { _id: 'e1', name: 'Plancha', category: 'CORE', source: 'gymgifsdb', mediaCustom: false },
+      { _id: 'e2', name: 'Dominadas', category: 'BACK', source: 'gymgifsdb', mediaCustom: true },
+      { _id: 'e3', name: 'Press', category: 'CHEST', source: 'manual', mediaCustom: true },
+      { _id: 'e4', name: 'Remo', category: 'BACK', source: 'manual' },
+      { _id: 'e5', name: 'Curl', category: 'ARMS' },
+    ]);
+    fixture.detectChanges();
+
+    const rows = (fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr');
+    const badges = (i: number) =>
+      Array.from(rows[i].querySelectorAll('.badge-source, .badge-media')).map((b) =>
+        b.textContent?.trim(),
+      );
+    expect(badges(0)).toEqual(['Importado']);
+    expect(badges(1)).toEqual(['Importado', 'Imagen propia']);
+    expect(badges(2)).toEqual(['Imagen propia']);
+    expect(badges(3)).toEqual([]);
+    expect(badges(4)).toEqual([]);
+    expect(rows[1].querySelectorAll('td').length).toBe(4);
+  });
+
   it('spans the empty state across the four columns', () => {
     const empty = (fixture.nativeElement as HTMLElement).querySelector('td.empty');
     expect(empty?.getAttribute('colspan')).toBe('4');

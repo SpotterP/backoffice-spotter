@@ -60,21 +60,108 @@ describe('ExerciseForm', () => {
     return edit;
   };
 
-  it('has only name and category as form controls', () => {
-    expect(Object.keys(component.form.controls)).toEqual(['name', 'category']);
+  it('has the names and the category as form controls, and nothing about sets or reps', () => {
+    expect(Object.keys(component.form.controls)).toEqual(['name', 'nameEn', 'nameCa', 'category']);
   });
 
-  it('renders only the name and category fields', () => {
-    expect(html().querySelectorAll('input:not([type="file"])').length).toBe(1);
-    expect((html().querySelector('input') as HTMLInputElement).type).toBe('text');
+  it('renders the three name fields and the category, and nothing about sets or reps', () => {
+    expect(html().querySelectorAll('input[type="text"]').length).toBe(3);
     expect(html().querySelectorAll('select').length).toBe(1);
     expect(html().querySelectorAll('input[type="number"]').length).toBe(0);
 
     const text = html().textContent ?? '';
-    expect(text).toContain('Nombre');
+    expect(text).toContain('Nombre *');
+    expect(text).toContain('Nombre en inglés');
+    expect(text).toContain('Nombre en catalán');
     expect(text).toContain('Categoría');
     expect(text).not.toContain('Series');
     expect(text).not.toContain('Repeticiones');
+  });
+
+  describe('names in English and Catalan', () => {
+    const traducido = { ...plancha, nameEn: 'Plank', nameCa: 'Planxa' };
+
+    const editTraducido = async () => {
+      const edit = TestBed.createComponent(ExerciseForm);
+      edit.componentRef.setInput('id', 'e1');
+      edit.detectChanges();
+      httpMock.expectOne(`${base}/e1`).flush({ exercise: traducido });
+      await edit.whenStable();
+      edit.detectChanges();
+      return edit;
+    };
+
+    it('fills both names from the exercise when editing', async () => {
+      const edit = await editTraducido();
+      expect(edit.componentInstance.form.getRawValue()).toEqual({
+        name: 'Plancha',
+        nameEn: 'Plank',
+        nameCa: 'Planxa',
+        category: 'CORE',
+      });
+    });
+
+    it('leaves both names empty for an exercise that has none (null from the API)', async () => {
+      const edit = TestBed.createComponent(ExerciseForm);
+      edit.componentRef.setInput('id', 'e1');
+      edit.detectChanges();
+      httpMock
+        .expectOne(`${base}/e1`)
+        .flush({ exercise: { ...plancha, nameEn: null, nameCa: null } });
+      await edit.whenStable();
+
+      expect(edit.componentInstance.form.getRawValue().nameEn).toBe('');
+      expect(edit.componentInstance.form.getRawValue().nameCa).toBe('');
+    });
+
+    it('sends the edited Catalan name and keeps the English one', async () => {
+      const edit = await editTraducido();
+      edit.componentInstance.form.patchValue({ nameCa: 'Planxa lateral' });
+
+      edit.componentInstance.save();
+      edit.componentInstance.confirmSave();
+      const request = httpMock.expectOne(`${base}/e1`);
+      expect(request.request.method).toBe('PUT');
+      expect(request.request.body).toEqual({
+        name: 'Plancha',
+        nameEn: 'Plank',
+        nameCa: 'Planxa lateral',
+        category: 'CORE',
+      });
+      request.flush({ exercise: traducido });
+      await edit.whenStable();
+    });
+
+    it('does not send a name that is empty or only spaces, because the API rejects it', () => {
+      component.form.patchValue({
+        name: 'Press banca',
+        category: 'CHEST',
+        nameEn: '',
+        nameCa: '   ',
+      });
+      component.save();
+      component.confirmSave();
+
+      const request = httpMock.expectOne(base);
+      expect(request.request.body).toEqual({ name: 'Press banca', category: 'CHEST' });
+      expect('nameEn' in request.request.body).toBe(false);
+      expect('nameCa' in request.request.body).toBe(false);
+      request.flush({ exercise: { _id: 'e2', name: 'Press banca', category: 'CHEST' } });
+    });
+
+    it('sends the English name trimmed when creating', () => {
+      component.form.patchValue({ name: 'Press banca', nameEn: '  Bench press ' });
+      component.save();
+      component.confirmSave();
+
+      const request = httpMock.expectOne(base);
+      expect(request.request.body).toEqual({
+        name: 'Press banca',
+        nameEn: 'Bench press',
+        category: 'CHEST',
+      });
+      request.flush({ exercise: { _id: 'e2', name: 'Press banca', category: 'CHEST' } });
+    });
   });
 
   it('sends exactly the name and the category when creating, and only after confirming', () => {
