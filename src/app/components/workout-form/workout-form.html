@@ -82,6 +82,19 @@
               }
             </label>
 
+            @if (i < exerciseRows.length - 1) {
+              <label class="superset">
+                <!-- Sin formControlName: así el formulario no pisa el bloqueo al llegar a 4 -->
+                <input
+                  type="checkbox"
+                  [checked]="row.controls.linked.value"
+                  [disabled]="!canLink(i)"
+                  (change)="row.controls.linked.setValue($any($event.target).checked)"
+                />
+                En superserie con el siguiente
+              </label>
+            }
+
             <div class="row-actions">
               <button
                 type="button"
