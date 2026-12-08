@@ -24,6 +24,7 @@ import { ExerciseService } from '../../services/exercise.service';
 import { UserService } from '../../services/user.service';
 import { WorkoutService } from '../../services/workout.service';
 import { apiErrorMessage } from '../../utils/api-error';
+import { canLinkSuperset, supersetGroups, supersetLinks } from '../../utils/supersets';
 import { ConfirmModal } from '../confirm-modal/confirm-modal';
 
 // Una fila del formulario: el ejercicio elegido y sus series y repeticiones. El orden de las
@@ -32,6 +33,8 @@ interface ExerciseRowForm {
   exercise: FormControl<string>;
   sets: FormControl<number>;
   reps: FormControl<number>;
+  // En superserie con el ejercicio de debajo
+  linked: FormControl<boolean>;
 }
 
 // El dueño y los usuarios del desplegable se piden de una vez (la API admite hasta 100)
@@ -45,6 +48,18 @@ const OWNERS_PAGE_SIZE = 100;
     :host {
       display: block;
       max-width: 560px;
+    }
+
+    /* La casilla de la superserie, en la misma línea que su texto */
+    .superset {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .superset input {
+      width: auto;
+      margin: 0;
     }
   `,
 })
@@ -148,14 +163,17 @@ export class WorkoutForm implements OnInit {
     // La API reemplaza la rutina entera al editar. La descripción puede ir vacía (Joi la
     // acepta), así que si la borras en el formulario también se borra en la API
     const raw = this.form.getRawValue();
+    const groups = supersetGroups(this.links());
     const workout: WorkoutInput = {
       name: raw.name,
       description: raw.description,
       days: this.selectedDays(),
-      exercises: raw.exercises.map((row) => ({
+      exercises: raw.exercises.map((row, i) => ({
         exercise: row.exercise,
         sets: row.sets,
         reps: row.reps,
+        // Sin superserie no se manda la clave
+        ...(groups[i] === undefined ? {} : { supersetGroup: groups[i] }),
       })),
     };
     // Sin dueño se omite la clave y el backend usa el usuario del token
@@ -190,13 +208,40 @@ export class WorkoutForm implements OnInit {
       return;
     }
 
+    const groups = this.groupByRow();
     const row = this.exerciseRows.at(index);
     this.exerciseRows.removeAt(index);
     this.exerciseRows.insert(target, row);
+    this.relink(groups);
   }
 
   removeExercise(index: number): void {
+    const groups = this.groupByRow();
     this.exerciseRows.removeAt(index);
+    this.relink(groups);
+  }
+
+  /** La casilla se puede marcar si la superserie no pasa del máximo; marcada, siempre se puede quitar */
+  canLink(index: number): boolean {
+    return this.exerciseRows.at(index).controls.linked.value || canLinkSuperset(this.links(), index);
+  }
+
+  // Qué filas van unidas con la de debajo. La última no puede
+  private links(): boolean[] {
+    const rows = this.exerciseRows.controls;
+    return rows.map((row, i) => i + 1 < rows.length && row.controls.linked.value);
+  }
+
+  // El grupo de cada fila antes de moverla o quitarla
+  private groupByRow(): Map<FormGroup<ExerciseRowForm>, number | undefined> {
+    const groups = supersetGroups(this.links());
+    return new Map(this.exerciseRows.controls.map((row, i) => [row, groups[i]]));
+  }
+
+  // Después del cambio solo siguen unidas las filas del mismo grupo que han quedado seguidas
+  private relink(groups: Map<FormGroup<ExerciseRowForm>, number | undefined>): void {
+    const links = supersetLinks(this.exerciseRows.controls.map((row) => groups.get(row)));
+    this.exerciseRows.controls.forEach((row, i) => row.controls.linked.setValue(links[i]));
   }
 
   private buildRow(exercise: string, sets: number, reps: number): FormGroup<ExerciseRowForm> {
@@ -205,6 +250,7 @@ export class WorkoutForm implements OnInit {
       exercise: this.fb.control(exercise, Validators.required),
       sets: this.fb.control(sets, [Validators.required, Validators.min(1), Validators.pattern(/^\d+$/)]),
       reps: this.fb.control(reps, [Validators.required, Validators.min(1), Validators.pattern(/^\d+$/)]),
+      linked: this.fb.control(false),
     });
   }
 
@@ -232,5 +278,7 @@ export class WorkoutForm implements OnInit {
     for (const item of workout.exercises) {
       this.addExercise(item.exercise._id, item.sets, item.reps);
     }
+    const links = supersetLinks(workout.exercises.map((item) => item.supersetGroup));
+    this.exerciseRows.controls.forEach((row, i) => row.controls.linked.setValue(links[i]));
   }
 }

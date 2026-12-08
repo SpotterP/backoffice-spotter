@@ -97,7 +97,12 @@
           </td>
           <td>
             @for (item of workout.exercises; track item.exercise._id) {
-              <span class="tag">{{ item.exercise.name }}</span>
+              <span class="tag">
+                {{ item.exercise.name }}
+                @if (item.supersetGroup) {
+                  · superserie {{ item.supersetGroup }}
+                }
+              </span>
             } @empty {
               <span class="muted">Sin ejercicios</span>
             }
