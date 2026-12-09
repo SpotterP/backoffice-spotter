@@ -50,16 +50,11 @@ const OWNERS_PAGE_SIZE = 100;
       max-width: 560px;
     }
 
-    /* La casilla de la superserie, en la misma línea que su texto */
-    .superset {
+    /* Los siete días en filas, cada uno con su casilla al lado */
+    .day-options {
       display: flex;
-      align-items: center;
-      gap: 0.5rem;
-    }
-
-    .superset input {
-      width: auto;
-      margin: 0;
+      flex-wrap: wrap;
+      gap: 0.5rem 1.25rem;
     }
   `,
 })
