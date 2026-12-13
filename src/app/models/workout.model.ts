@@ -35,6 +35,8 @@ export interface WorkoutExercise {
   exercise: Exercise;
   sets: number;
   reps: number;
+  // Los ejercicios con el mismo número forman una superserie
+  supersetGroup?: number;
 }
 
 // Al crear o editar se envía el contrato nuevo: varios días y los ejercicios con sus series y
@@ -45,7 +47,7 @@ export interface WorkoutInput {
   description?: string;
   owner?: string;
   days: DayOfWeek[];
-  exercises: { exercise: string; sets: number; reps: number }[];
+  exercises: { exercise: string; sets: number; reps: number; supersetGroup?: number }[];
 }
 
 // La rutina tal como la devuelve la API: varios días, dueño y los ejercicios con sus

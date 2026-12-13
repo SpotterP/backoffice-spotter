@@ -538,8 +538,9 @@ Por eso la barra de navegación cambia sola al iniciar o cerrar sesión, sin que
 }
 ```
 
-`readStoredUser()` lee el usuario de localStorage al arrancar: así la sesión sobrevive a recargar la
-página. Por qué localStorage y no una cookie está en el README, en el apartado Autenticación.
+`readStoredUser()` lee el usuario de localStorage al arrancar. Si hay usuario, `restoreSession()` pide
+un access token nuevo a `/auth/refresh` con la cookie HttpOnly: así la sesión sobrevive a recargar la
+página sin guardar ningún token en el navegador. Está explicado en el README, en Sesión y token.
 
 ### El interceptor
 
@@ -619,7 +620,8 @@ backend, que comprueba el token y el rol en cada petición.
 ### Probarlo
 
 - Con `admin@example.com` y `user@example.com` (contraseña `seminari7`) se ve la diferencia entre roles.
-- En F12, pestaña Application, Local Storage: están `token`, `refreshToken` y `user`. El token se
-  puede pegar en https://jwt.io para ver su contenido (`sub`, `role`, `exp`).
+- En F12, pestaña Application, Local Storage: solo está `user`; el refresh token está en Cookies
+  (HttpOnly) y el access token solo en memoria. Un token se puede pegar en https://jwt.io para ver su
+  contenido (`sub`, `role`, `exp`).
 - Para ver la renovación sin esperar 15 minutos, arranca el backend con tokens cortos
   (`JWT_EXPIRES_IN=20s npm run dev`) y mira la pestaña Network.

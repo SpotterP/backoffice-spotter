@@ -19,6 +19,18 @@
     </label>
 
     <label>
+      Nombre en inglés
+      <input type="text" formControlName="nameEn" />
+      <small class="muted">Opcional. Un nombre ya guardado se puede corregir, pero no borrar.</small>
+    </label>
+
+    <label>
+      Nombre en catalán
+      <input type="text" formControlName="nameCa" />
+      <small class="muted">Opcional. Un nombre ya guardado se puede corregir, pero no borrar.</small>
+    </label>
+
+    <label>
       Categoría *
       <select formControlName="category">
         @for (item of categories; track item) {
@@ -27,9 +39,25 @@
       </select>
     </label>
 
+    <div class="media-field">
+      <label>
+        Imagen o GIF
+        <input
+          type="file"
+          accept="image/jpeg,image/png,image/gif,image/webp"
+          (change)="onFileSelected($event)"
+        />
+        <small class="muted">JPEG, PNG, GIF o WebP, de hasta 5 MB.</small>
+      </label>
+      @if (previewUrl; as url) {
+        <img class="media-preview" [src]="url" alt="Vista previa de la imagen del ejercicio" />
+        <button type="button" class="remove-media" (click)="removeMedia()">Quitar la imagen</button>
+      }
+    </div>
+
     <div class="form-actions">
       <button type="submit" [disabled]="form.invalid || saving()">
-        {{ saving() ? 'Guardando...' : 'Guardar' }}
+        {{ uploading() ? 'Subiendo imagen...' : saving() ? 'Guardando...' : 'Guardar' }}
       </button>
       <a routerLink="/exercises">Cancelar</a>
     </div>

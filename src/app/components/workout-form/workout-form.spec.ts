@@ -364,4 +364,102 @@ describe('WorkoutForm', () => {
     request.flush({ workout: workoutFixture() });
     expect(navigate).toHaveBeenCalledWith(['/workouts'], { replaceUrl: true });
   });
+
+  describe('superseries', () => {
+    const superset = () => [
+      { exercise: exercise('e1', 'Sentadilla', 'LEGS'), sets: 4, reps: 10, supersetGroup: 1 },
+      { exercise: exercise('e2', 'Press banca', 'CHEST'), sets: 3, reps: 8, supersetGroup: 1 },
+    ];
+
+    // El formulario de editar una rutina con esos ejercicios, ya cargado
+    const edit = async (exercises: Workout['exercises']) => {
+      fixture.destroy();
+      fixture = TestBed.createComponent(WorkoutForm);
+      component = fixture.componentInstance;
+      fixture.componentRef.setInput('id', 'w1');
+      fixture.detectChanges();
+      httpMock.expectOne(exercisesListUrl).flush(exercisesPage());
+      httpMock.expectOne(ownersUrl).flush(ownersPage());
+      httpMock.expectOne(`${workoutsUrl}/w1`).flush({ workout: workoutFixture({ exercises }) });
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+
+    const boxes = () => Array.from(html().querySelectorAll<HTMLInputElement>('.superset input'));
+
+    // Pulsa un botón de una fila, como en la pantalla
+    const press = (row: number, button: string) => {
+      (rows()[row].querySelector(button) as HTMLButtonElement).click();
+      fixture.detectChanges();
+    };
+
+    // Guarda y devuelve el número de superserie que se manda de cada ejercicio
+    const savedGroups = () => {
+      submit();
+      const request = httpMock.expectOne(`${workoutsUrl}/w1`);
+      const groups = (request.request.body as { exercises: { supersetGroup?: number }[] }).exercises.map(
+        (item) => item.supersetGroup,
+      );
+      request.flush({ workout: workoutFixture() });
+      return groups;
+    };
+
+    it('keeps the superset when saving other changes', async () => {
+      await edit(superset());
+      expect(boxes().map((box) => box.checked)).toEqual([true]);
+
+      typeInto(nameInput(), 'Pierna y pecho');
+
+      expect(savedGroups()).toEqual([1, 1]);
+    });
+
+    it('links two exercises with the checkbox', async () => {
+      await edit(workoutFixture().exercises);
+      boxes()[0].click();
+      fixture.detectChanges();
+
+      expect(savedGroups()).toEqual([1, 1]);
+    });
+
+    it('unlinks them', async () => {
+      await edit(superset());
+      boxes()[0].click();
+      fixture.detectChanges();
+
+      expect(savedGroups()).toEqual([undefined, undefined]);
+    });
+
+    it('does not leave a superset of one exercise after removing the other', async () => {
+      await edit(superset());
+      press(1, '.remove');
+
+      expect(savedGroups()).toEqual([undefined]);
+    });
+
+    it('unlinks the exercises that are no longer together after moving one', async () => {
+      await edit([...superset(), { exercise: exercise('e1', 'Sentadilla', 'LEGS'), sets: 1, reps: 1 }]);
+      press(2, '.move-up');
+
+      expect(savedGroups()).toEqual([undefined, undefined, undefined]);
+    });
+
+    it('keeps them linked when they swap places', async () => {
+      await edit(superset());
+      press(0, '.move-down');
+
+      expect(savedGroups()).toEqual([1, 1]);
+    });
+
+    it('does not allow more than four exercises together', async () => {
+      const five = Array.from({ length: 5 }, (_, i) => ({
+        exercise: exercise('e1', 'Sentadilla', 'LEGS'),
+        sets: 1,
+        reps: 1,
+        ...(i < 4 ? { supersetGroup: 1 } : {}),
+      }));
+      await edit(five);
+
+      expect(boxes().map((box) => box.disabled)).toEqual([false, false, false, true]);
+    });
+  });
 });

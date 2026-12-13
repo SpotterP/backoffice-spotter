@@ -56,15 +56,24 @@ jobs:
 
       - name: Image name and tag
         id: image
+        env:
+          API_URL_LATEST: ${{ vars.API_URL }}
+          API_URL_DEV: ${{ vars.API_URL_DEV }}
         run: |
           echo "name=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
           # main publishes latest, the tag the deployed compose pulls. dev publishes
           # dev, the tag a test container uses through WEB_IMAGE. Those are the only
           # branches under on.push, so the else is dev.
+          # The API URL follows the branch the same way: latest talks to the
+          # production API (vars.API_URL), dev to the development one
+          # (vars.API_URL_DEV). An unset variable stays empty and the Dockerfile
+          # fails the build, so dev never silently points at production.
           if [ "$GITHUB_REF_NAME" = main ]; then
             echo "tag=latest" >> "$GITHUB_OUTPUT"
+            echo "api_url=$API_URL_LATEST" >> "$GITHUB_OUTPUT"
           else
             echo "tag=dev" >> "$GITHUB_OUTPUT"
+            echo "api_url=$API_URL_DEV" >> "$GITHUB_OUTPUT"
           fi
 
       - uses: docker/setup-buildx-action@v3
@@ -85,7 +94,8 @@ jobs:
           # cannot disagree about which image is which.
           tags: ${{ steps.image.outputs.name }}:${{ steps.image.outputs.tag }}
           # La URL de la API se hornea en el bundle: va como build-arg, no como
-          # variable de entorno del contenedor. Definirla en Settings > Secrets and
-          # variables > Actions > Variables (no como secret: termina en el JS publico).
+          # variable de entorno del contenedor. Definirlas en Settings > Secrets and
+          # variables > Actions > Variables (no como secret: termina en el JS publico):
+          # API_URL para :latest (main) y API_URL_DEV para :dev.
           build-args: |
-            API_URL=${{ vars.API_URL }}
+            API_URL=${{ steps.image.outputs.api_url }}

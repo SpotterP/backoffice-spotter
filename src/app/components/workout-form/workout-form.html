@@ -38,7 +38,7 @@
       <legend>Días de la semana</legend>
       <div class="day-options" formGroupName="days">
         @for (day of days; track day) {
-          <label>
+          <label class="checkbox">
             <input type="checkbox" [formControlName]="day" [attr.data-day]="day" />
             {{ dayLabels[day] }}
           </label>
@@ -81,6 +81,19 @@
                 <small class="field-error">Repeticiones: número entero mayor que 0</small>
               }
             </label>
+
+            @if (i < exerciseRows.length - 1) {
+              <label class="checkbox superset">
+                <!-- Sin formControlName: así el formulario no pisa el bloqueo al llegar a 4 -->
+                <input
+                  type="checkbox"
+                  [checked]="row.controls.linked.value"
+                  [disabled]="!canLink(i)"
+                  (change)="row.controls.linked.setValue($any($event.target).checked)"
+                />
+                En superserie con el siguiente
+              </label>
+            }
 
             <div class="row-actions">
               <button

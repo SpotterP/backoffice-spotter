@@ -95,6 +95,32 @@ describe('ExerciseService', () => {
     req.flush({ deleted: 2 });
   });
 
+  it('uploadMedia() posts the file as multipart form data to /:id/media', () => {
+    const file = new File(['gif'], 'squat.gif', { type: 'image/gif' });
+    service.uploadMedia('e1', file).subscribe();
+    const req = httpMock.expectOne(`${url}/e1/media`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body instanceof FormData).toBe(true);
+    expect((req.request.body as FormData).get('file')).toBe(file);
+    req.flush({ exercise });
+  });
+
+  it('replaceMedia() puts the file as multipart form data to /:id/media', () => {
+    const file = new File(['png'], 'squat.png', { type: 'image/png' });
+    service.replaceMedia('e1', file).subscribe();
+    const req = httpMock.expectOne(`${url}/e1/media`);
+    expect(req.request.method).toBe('PUT');
+    expect((req.request.body as FormData).get('file')).toBe(file);
+    req.flush({ exercise });
+  });
+
+  it('deleteMedia() sends DELETE to /:id/media', () => {
+    service.deleteMedia('e1').subscribe();
+    const req = httpMock.expectOne(`${url}/e1/media`);
+    expect(req.request.method).toBe('DELETE');
+    req.flush({ exercise });
+  });
+
   it('updateExercise() puts the whole exercise to the id url', () => {
     service.updateExercise('e1', { name: 'Press', category: 'CHEST' }).subscribe();
     const req = httpMock.expectOne(`${url}/e1`);

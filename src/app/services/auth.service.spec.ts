@@ -14,7 +14,6 @@ describe('AuthService', () => {
 
   const loginResponse: LoginResponse = {
     token: 'access-1',
-    refreshToken: 'refresh-1',
     user: { _id: 'u1', name: 'Admin', email: 'admin@example.com', role: 'ADMIN' },
   };
 
@@ -53,14 +52,39 @@ describe('AuthService', () => {
     expect(service.isLoggedIn()).toBe(false);
   });
 
-  it('login() stores both tokens and the user', () => {
+  it('login() keeps the access token in memory only and sends the cookie flag', () => {
+    service.login({ email: 'admin@example.com', password: 'seminari7' }).subscribe();
+    const req = httpMock.expectOne(`${environment.apiUrl}/auth/admin/login`);
+    expect(req.request.withCredentials).toBe(true);
+    req.flush(loginResponse);
+
+    expect(service.getToken()).toBe('access-1');
+    expect(service.user()).toEqual(loginResponse.user);
+    expect(service.isAdmin()).toBe(true);
+    // Nada de tokens en el navegador: solo el usuario (sin secretos)
+    expect(localStorage.getItem('token')).toBeNull();
+    expect(localStorage.getItem('refreshToken')).toBeNull();
+  });
+
+  it('login() removes the token keys left in the browser by the previous version', () => {
+    localStorage.setItem('token', 'old-access');
+    localStorage.setItem('refreshToken', 'old-refresh');
+
     service.login({ email: 'admin@example.com', password: 'seminari7' }).subscribe();
     httpMock.expectOne(`${environment.apiUrl}/auth/admin/login`).flush(loginResponse);
 
-    expect(service.getToken()).toBe('access-1');
-    expect(localStorage.getItem('refreshToken')).toBe('refresh-1');
-    expect(service.user()).toEqual(loginResponse.user);
-    expect(service.isAdmin()).toBe(true);
+    expect(localStorage.getItem('token')).toBeNull();
+    expect(localStorage.getItem('refreshToken')).toBeNull();
+  });
+
+  it('starting the app removes the token keys left by the previous version', () => {
+    localStorage.setItem('token', 'old-access');
+    localStorage.setItem('refreshToken', 'old-refresh');
+
+    TestBed.runInInjectionContext(() => new AuthService());
+
+    expect(localStorage.getItem('token')).toBeNull();
+    expect(localStorage.getItem('refreshToken')).toBeNull();
   });
 
   it('a failed login does not store anything', () => {
@@ -78,25 +102,55 @@ describe('AuthService', () => {
     expect(service.getToken()).toBeNull();
   });
 
-  it('refresh() sends the refresh token and stores the new access token', () => {
-    localStorage.setItem('refreshToken', 'refresh-1');
+  it('refresh() relies on the cookie: no body, withCredentials, token kept in memory', () => {
     let newToken = '';
     service.refresh().subscribe((token) => (newToken = token));
 
     const req = httpMock.expectOne(`${environment.apiUrl}/auth/refresh`);
-    expect(req.request.body).toEqual({ refreshToken: 'refresh-1' });
+    expect(req.request.method).toBe('POST');
+    expect(req.request.withCredentials).toBe(true);
+    expect(req.request.body).toEqual({});
     req.flush({ token: 'access-2' });
 
     expect(newToken).toBe('access-2');
     expect(service.getToken()).toBe('access-2');
+    expect(localStorage.getItem('token')).toBeNull();
   });
 
-  it('refresh() fails without calling the API when there is no refresh token', () => {
-    let failed = false;
-    service.refresh().subscribe({ error: () => (failed = true) });
+  it('restoreSession() asks for a new token with the cookie when a user was left from before', async () => {
+    localStorage.setItem('user', JSON.stringify(loginResponse.user));
+    const restored = TestBed.runInInjectionContext(() => new AuthService());
+
+    const done = restored.restoreSession();
+    const req = httpMock.expectOne(`${environment.apiUrl}/auth/refresh`);
+    expect(req.request.withCredentials).toBe(true);
+    req.flush({ token: 'access-2' });
+    await done;
+
+    expect(restored.getToken()).toBe('access-2');
+    expect(restored.isLoggedIn()).toBe(true);
+  });
+
+  it('restoreSession() closes the local session when the cookie is no longer valid', async () => {
+    localStorage.setItem('user', JSON.stringify(loginResponse.user));
+    const restored = TestBed.runInInjectionContext(() => new AuthService());
+
+    const done = restored.restoreSession();
+    httpMock
+      .expectOne(`${environment.apiUrl}/auth/refresh`)
+      .flush({ code: 'SESSION_REVOKED' }, { status: 401, statusText: 'Unauthorized' });
+    await done;
+
+    expect(restored.isLoggedIn()).toBe(false);
+    expect(restored.getToken()).toBeNull();
+    expect(localStorage.getItem('user')).toBeNull();
+  });
+
+  it('restoreSession() does not call the API for a visitor', async () => {
+    await service.restoreSession();
 
     httpMock.expectNone(`${environment.apiUrl}/auth/refresh`);
-    expect(failed).toBe(true);
+    expect(service.isLoggedIn()).toBe(false);
   });
 
   it('logout() closes the session on the API with the access token, then clears it and goes to the login page', () => {
@@ -110,11 +164,12 @@ describe('AuthService', () => {
     const req = httpMock.expectOne(logoutUrl);
     expect(req.request.method).toBe('POST');
     expect(req.request.headers.get('Authorization')).toBe('Bearer access-1');
+    // withCredentials: el navegador manda la cookie y el backend la borra
+    expect(req.request.withCredentials).toBe(true);
     req.flush(null, { status: 204, statusText: 'No Content' });
 
     expect(service.user()).toBeNull();
     expect(service.getToken()).toBeNull();
-    expect(localStorage.getItem('refreshToken')).toBeNull();
     expect(navigate).toHaveBeenCalledWith(['/login']);
   });
 
@@ -130,7 +185,6 @@ describe('AuthService', () => {
 
     expect(service.isLoggedIn()).toBe(false);
     expect(service.getToken()).toBeNull();
-    expect(localStorage.getItem('refreshToken')).toBeNull();
     expect(navigate).toHaveBeenCalledWith(['/login']);
   });
 
@@ -145,7 +199,6 @@ describe('AuthService', () => {
       .flush({ message: 'Error interno' }, { status: 500, statusText: 'Server Error' });
 
     expect(service.isLoggedIn()).toBe(false);
-    expect(localStorage.getItem('refreshToken')).toBeNull();
     expect(navigate).toHaveBeenCalledWith(['/login']);
   });
 
@@ -161,7 +214,6 @@ describe('AuthService', () => {
     expect(req.request.headers.get('Authorization')).toBe('Bearer access-1');
     expect(navigate).toHaveBeenCalledWith(['/login']);
     expect(service.getToken()).toBeNull();
-    expect(localStorage.getItem('refreshToken')).toBeNull();
     req.flush(null, { status: 204, statusText: 'No Content' });
   });
 
@@ -190,7 +242,8 @@ describe('AuthService', () => {
       );
 
     const refresh = httpMock.expectOne(`${environment.apiUrl}/auth/refresh`);
-    expect(refresh.request.body.refreshToken).toBe('refresh-1');
+    expect(refresh.request.withCredentials).toBe(true);
+    expect(refresh.request.body).toEqual({});
     refresh.flush({ token: 'access-2' });
 
     // Un solo reintento, ya con el token nuevo

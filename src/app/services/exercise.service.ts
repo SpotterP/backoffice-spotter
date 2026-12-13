@@ -36,6 +36,27 @@ export class ExerciseService {
     return this.http.put<ExerciseResponse>(`${this.baseUrl}/${id}`, payload);
   }
 
+  /** POST /exercises/:id/media. Sube la foto o el GIF de un ejercicio que aún no la tiene (solo ADMIN) */
+  uploadMedia(id: string, file: File): Observable<ExerciseResponse> {
+    return this.http.post<ExerciseResponse>(`${this.baseUrl}/${id}/media`, this.mediaBody(file));
+  }
+
+  /** PUT /exercises/:id/media. Cambia la imagen: la anterior deja de estar referenciada (solo ADMIN) */
+  replaceMedia(id: string, file: File): Observable<ExerciseResponse> {
+    return this.http.put<ExerciseResponse>(`${this.baseUrl}/${id}/media`, this.mediaBody(file));
+  }
+
+  /** DELETE /exercises/:id/media. Quita la imagen; el ejercicio se queda (solo ADMIN) */
+  deleteMedia(id: string): Observable<ExerciseResponse> {
+    return this.http.delete<ExerciseResponse>(`${this.baseUrl}/${id}/media`);
+  }
+
+  private mediaBody(file: File): FormData {
+    const body = new FormData();
+    body.append('file', file);
+    return body;
+  }
+
   /** DELETE /exercises/:id. Borrado lógico: la API solo marca isDeleted */
   softDeleteExercise(id: string): Observable<void> {
     return this.http.delete<void>(`${this.baseUrl}/${id}`);

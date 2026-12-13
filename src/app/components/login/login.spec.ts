@@ -53,7 +53,6 @@ describe('Login', () => {
     component.login();
     httpMock.expectOne(`${environment.apiUrl}/auth/admin/login`).flush({
       token: 't',
-      refreshToken: 'r',
       user: { _id: 'u1', name: 'Admin', email: 'admin@example.com', role: 'ADMIN' },
     });
 
@@ -66,7 +65,6 @@ describe('Login', () => {
     component.login();
     httpMock.expectOne(`${environment.apiUrl}/auth/admin/login`).flush({
       token: 't',
-      refreshToken: 'r',
       user: { _id: 'u1', name: 'Admin', email: 'admin@example.com', role: 'ADMIN' },
     });
 
