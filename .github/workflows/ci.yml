@@ -1,36 +1,28 @@
 name: CI
 
+# Pull requests contra dev y main ejecutan lint, tests y build sin publicar imagen.
+# Cada push a dev publica :dev y :sha-<corto>; cada push/merge a main publica :latest y :sha-<corto>.
+# Al publicar una nueva :dev o :latest, GHCR mueve esa etiqueta a la versión nueva y la anterior conserva su :sha-<corto>.
 on:
   push:
     branches: [dev, main]
   pull_request:
     branches: [dev, main]
 
+# En pull requests se cancelan runs viejos del mismo ref; en pushes a dev/main se encolan
+# para no cortar publicaciones y asegurar que :dev / :latest queden en el último commit.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
 jobs:
-  test:
-    name: Test
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-
-      - run: npm ci
-      - run: npm test -- --no-watch
-
   verify:
-    name: Lint and build
-    # Also on pull requests, so a lint or build error shows up before the merge
-    # instead of on main after it. Making it block the merge needs this job as a
-    # required status check in the branch protection settings.
-    needs: test
+    name: Lint, test and build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
 
@@ -41,34 +33,35 @@ jobs:
 
       - run: npm ci
       - run: npm run lint
+      - run: npm test -- --no-watch
       - run: npm run build
 
   image:
     name: Build and push image
-    if: github.event_name == 'push'
+    # La imagen solo se publica en push a main (:latest) o dev (:dev), nunca en pull requests.
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev')
     needs: verify
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
       packages: write
     steps:
       - uses: actions/checkout@v4
 
-      - name: Image name and tag
+      - name: Image name and tags
         id: image
         env:
           API_URL_LATEST: ${{ vars.API_URL }}
           API_URL_DEV: ${{ vars.API_URL_DEV }}
         run: |
           echo "name=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
-          # main publishes latest, the tag the deployed compose pulls. dev publishes
-          # dev, the tag a test container uses through WEB_IMAGE. Those are the only
-          # branches under on.push, so the else is dev.
-          # The API URL follows the branch the same way: latest talks to the
-          # production API (vars.API_URL), dev to the development one
-          # (vars.API_URL_DEV). An unset variable stays empty and the Dockerfile
-          # fails the build, so dev never silently points at production.
-          if [ "$GITHUB_REF_NAME" = main ]; then
+          echo "sha_short=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+          # main publishes latest with the production API (vars.API_URL);
+          # dev publishes dev with the development API (vars.API_URL_DEV).
+          # An unset variable stays empty and the Dockerfile fails the build,
+          # so dev never silently points at production.
+          if [ "$GITHUB_REF_NAME" = "main" ]; then
             echo "tag=latest" >> "$GITHUB_OUTPUT"
             echo "api_url=$API_URL_LATEST" >> "$GITHUB_OUTPUT"
           else
@@ -90,12 +83,16 @@ jobs:
           context: .
           platforms: linux/amd64
           push: true
-          # One job, one place deciding the tag, so CI and the deployed compose
-          # cannot disagree about which image is which.
-          tags: ${{ steps.image.outputs.name }}:${{ steps.image.outputs.tag }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          tags: |
+            ${{ steps.image.outputs.name }}:${{ steps.image.outputs.tag }}
+            ${{ steps.image.outputs.name }}:sha-${{ steps.image.outputs.sha_short }}
           # La URL de la API se hornea en el bundle: va como build-arg, no como
           # variable de entorno del contenedor. Definirlas en Settings > Secrets and
           # variables > Actions > Variables (no como secret: termina en el JS publico):
           # API_URL para :latest (main) y API_URL_DEV para :dev.
           build-args: |
             API_URL=${{ steps.image.outputs.api_url }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
