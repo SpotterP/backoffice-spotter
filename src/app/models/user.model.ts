@@ -21,6 +21,9 @@ export interface UserSummary {
   name: string;
   // Solo lo manda la API a los ADMIN (GET /users)
   isDeleted?: boolean;
+  // Última actividad con la sesión iniciada (null si nunca ha entrado) y si está conectado ahora
+  lastSeenAt?: string | null;
+  online?: boolean;
 }
 
 export interface UsersPage {

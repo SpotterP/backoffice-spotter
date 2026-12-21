@@ -42,6 +42,7 @@
             Nombre {{ order() === 'asc' ? '▲' : '▼' }}
           </button>
         </th>
+        <th>Estado</th>
         <th></th>
       </tr>
     </thead>
@@ -62,6 +63,15 @@
               <span class="tag">Borrado</span>
             }
           </td>
+          <td>
+            @if (user.online) {
+              <span class="tag">En línea</span>
+            } @else if (user.lastSeenAt) {
+              Última conexión: {{ user.lastSeenAt | date: 'dd/MM/yyyy HH:mm' }}
+            } @else {
+              <span class="muted">Nunca ha entrado</span>
+            }
+          </td>
           <td class="actions">
             @if (!user.isDeleted) {
               <button type="button" class="secondary" [routerLink]="['/users', user._id, 'edit']">
@@ -76,7 +86,7 @@
         </tr>
       } @empty {
         <tr>
-          <td class="empty" colspan="3">
+          <td class="empty" colspan="4">
             @if (search()) {
               No hay resultados para "{{ search() }}"
             } @else {

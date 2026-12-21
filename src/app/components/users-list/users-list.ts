@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -14,11 +15,11 @@ import { Pagination } from '../pagination/pagination';
 
 const PAGE_SIZE = 10;
 
-// GET /users solo devuelve el id y el nombre, así que el listado enseña solo el nombre.
+// GET /users solo devuelve el id, el nombre y la actividad (conectado ahora o última conexión).
 // El email y el rol se ven al pulsar Editar (GET /users/:id, solo ADMIN)
 @Component({
   selector: 'app-users-list',
-  imports: [FormsModule, RouterLink, Pagination, DeleteModal],
+  imports: [FormsModule, RouterLink, DatePipe, Pagination, DeleteModal],
   templateUrl: './users-list.html',
 })
 export class UsersList implements OnInit {
